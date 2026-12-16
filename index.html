@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aplikasi Pencarian Database PBB Desa Munjul (2017 &amp; 2019)</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <div class="brand-badge" aria-hidden="true">PBB</div>
+          <div>
+            <h1>Aplikasi Pencarian DHKP Desa Munjul</h1>
+            <p class="subtitle">
+              Database Pajak Bumi dan Bangunan &bull; Sheet <strong>DHKP2017</strong> &amp; <strong>DHKP2019</strong>
+              &bull; Kode Desa <span class="mono">32.11.080.001</span>
+            </p>
+          </div>
+        </div>
+        <div class="topbar-actions no-print">
+          <button type="button" id="btnRekap" class="btn btn-secondary">Rekapitulasi</button>
+          <button type="button" id="btnExportCsv" class="btn btn-secondary">Ekspor CSV</button>
+          <button type="button" id="btnPrint" class="btn btn-primary">Cetak</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- Panel Pencarian & Filter -->
+      <section class="card search-panel no-print" aria-label="Pencarian dan Filter">
+        <div class="search-row">
+          <div class="search-input-wrap">
+            <span class="search-icon" aria-hidden="true">&#128269;</span>
+            <input
+              type="text"
+              id="searchInput"
+              placeholder="Cari Nama Wajib Pajak, NOP (18 digit / titik-strip), Blok-Urut (mis. 002-0008), atau Kolektor..."
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <kbd class="kbd-hint" title="Tekan / untuk fokus">/</kbd>
+            <button type="button" id="btnClearSearch" class="clear-btn hidden" title="Hapus pencarian">&times;</button>
+          </div>
+          <button type="button" id="btnResetFilters" class="btn btn-ghost hidden">Reset Semua</button>
+        </div>
+
+        <div class="filters-grid">
+          <div class="filter-field">
+            <label for="filterTahun">Tahun / Sheet</label>
+            <select id="filterTahun">
+              <option value="ALL">Semua Tahun (2017 &amp; 2019)</option>
+              <option value="2017">DHKP 2017</option>
+              <option value="2019">DHKP 2019</option>
+            </select>
+          </div>
+
+          <div class="filter-field">
+            <label for="filterBlok">Blok</label>
+            <select id="filterBlok">
+              <option value="ALL">Semua Blok</option>
+            </select>
+          </div>
+
+          <div class="filter-field">
+            <label for="filterKolektor">Kolektor</label>
+            <select id="filterKolektor">
+              <option value="ALL">Semua Kolektor</option>
+            </select>
+          </div>
+
+          <div class="filter-field" id="wrapFilterLunas">
+            <label for="filterLunas">Status Lunas</label>
+            <select id="filterLunas">
+              <option value="ALL">Semua Status</option>
+              <option value="LUNAS">Tercatat Lunas (2017)</option>
+              <option value="BELUM">Tanpa Tgl Lunas</option>
+            </select>
+          </div>
+
+          <div class="filter-field hidden" id="wrapFilterDiff">
+            <label for="filterDiff">Status Perbandingan</label>
+            <select id="filterDiff">
+              <option value="ALL">Semua NOP</option>
+              <option value="BOTH">Ada di 2017 &amp; 2019</option>
+              <option value="PAJAK_CHANGED">Ketetapan PBB Berubah</option>
+              <option value="NAMA_CHANGED">Nama Wajib Pajak Berubah</option>
+              <option value="ONLY_2019">Baru di 2019 (Tidak ada di 2017)</option>
+              <option value="ONLY_2017">Hanya di 2017 (Tidak ada di 2019)</option>
+            </select>
+          </div>
+
+          <div class="filter-field">
+            <label for="filterNominal">Rentang Ketetapan</label>
+            <select id="filterNominal">
+              <option value="ALL">Semua Nominal</option>
+              <option value="0-20000">&le; Rp 20.000</option>
+              <option value="20001-50000">Rp 20.001 &ndash; 50.000</option>
+              <option value="50001-150000">Rp 50.001 &ndash; 150.000</option>
+              <option value="150001-999999999">&gt; Rp 150.000</option>
+            </select>
+          </div>
+
+          <div class="filter-field" id="wrapFilterLuas">
+            <label for="filterLuas">Luas / Keterangan</label>
+            <select id="filterLuas">
+              <option value="ALL">Semua Data</option>
+              <option value="EMPTY_LUAS">Luas Masih Kosong</option>
+              <option value="HAS_LUAS">Luas Sudah Terisi</option>
+              <option value="MANUAL_EDITED">Hasil Isian Manual</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <!-- Ringkasan Statistik -->
+      <section class="kpi-grid" aria-label="Ringkasan Hasil">
+        <div class="card kpi-card">
+          <div class="kpi-label" id="kpiCountLabel">Objek Pajak Ditemukan</div>
+          <div class="kpi-value" id="kpiCount">0</div>
+          <div class="kpi-sub" id="kpiCountSub">-</div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-label" id="kpiSumLabel">Total Ketetapan PBB</div>
+          <div class="kpi-value" id="kpiSum">Rp 0</div>
+          <div class="kpi-sub" id="kpiSumSub">-</div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-label" id="kpiAvgLabel">Rata-Rata Ketetapan</div>
+          <div class="kpi-value" id="kpiAvg">Rp 0</div>
+          <div class="kpi-sub" id="kpiAvgSub">-</div>
+        </div>
+        <div class="card kpi-card">
+          <div class="kpi-label" id="kpiFourthLabel">Lunas Tercatat (2017)</div>
+          <div class="kpi-value" id="kpiFourth">0</div>
+          <div class="kpi-sub" id="kpiFourthSub">-</div>
+        </div>
+      </section>
+
+      <!-- Tabs & Tabel -->
+      <section class="card table-card">
+        <div class="table-toolbar">
+          <div class="tabs no-print" role="tablist">
+            <button type="button" class="tab-btn active" id="tabRecords" role="tab" aria-selected="true">
+              Daftar Data PBB <span class="badge" id="badgeRecords">0</span>
+            </button>
+            <button type="button" class="tab-btn" id="tabCompare" role="tab" aria-selected="false">
+              Bandingkan NOP (2017 vs 2019) <span class="badge" id="badgeCompare">0</span>
+            </button>
+          </div>
+
+          <div class="table-controls no-print">
+            <label class="inline-label" for="pageSizeSelect">Tampilkan</label>
+            <select id="pageSizeSelect" class="compact-select">
+              <option value="25">25</option>
+              <option value="50" selected>50</option>
+              <option value="100">100</option>
+              <option value="250">250</option>
+            </select>
+            <span class="inline-label">baris</span>
+          </div>
+        </div>
+
+        <div class="print-header">
+          <h2>Laporan Pencarian DHKP PBB Desa Munjul</h2>
+          <p id="printSummaryLine"></p>
+        </div>
+
+        <div class="table-wrap" id="recordsTableWrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th class="sortable" data-sort="tahun">Tahun <span class="sort-ind"></span></th>
+                <th class="sortable" data-sort="nop">NOP <span class="sort-ind"></span></th>
+                <th class="sortable" data-sort="blok">Blok / Urut <span class="sort-ind"></span></th>
+                <th class="sortable" data-sort="nama">Nama Wajib Pajak <span class="sort-ind"></span></th>
+                <th class="sortable text-right" data-sort="ketetapan">Ketetapan PBB <span class="sort-ind"></span></th>
+                <th class="sortable text-right" data-sort="luas">Luas / Ket. <span class="sort-ind"></span></th>
+                <th class="sortable" data-sort="kolektor">Kolektor <span class="sort-ind"></span></th>
+                <th class="sortable" data-sort="lunas">Status <span class="sort-ind"></span></th>
+                <th class="no-print text-center">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="recordsTbody"></tbody>
+          </table>
+        </div>
+
+        <div class="table-wrap hidden" id="compareTableWrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th class="csortable" data-csort="nop">NOP <span class="sort-ind"></span></th>
+                <th class="csortable" data-csort="blok">Blok / Urut <span class="sort-ind"></span></th>
+                <th class="csortable" data-csort="nama2017">Nama WP 2017 <span class="sort-ind"></span></th>
+                <th class="csortable" data-csort="nama2019">Nama WP 2019 <span class="sort-ind"></span></th>
+                <th class="csortable text-right" data-csort="pajak2017">Pajak 2017 <span class="sort-ind"></span></th>
+                <th class="csortable text-right" data-csort="pajak2019">Pajak 2019 <span class="sort-ind"></span></th>
+                <th class="csortable text-right" data-csort="selisih">Selisih <span class="sort-ind"></span></th>
+                <th>Kolektor (17 &rarr; 19)</th>
+                <th class="no-print text-center">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="compareTbody"></tbody>
+          </table>
+        </div>
+
+        <div id="emptyState" class="empty-state hidden">
+          <p class="empty-title">Tidak ada data yang cocok dengan pencarian Anda</p>
+          <p class="empty-sub">Coba kurangi filter, periksa ejaan nama, atau masukkan sebagian digit NOP / Blok.</p>
+        </div>
+
+        <div class="pagination-bar no-print" id="paginationBar">
+          <div class="pagination-info" id="paginationInfo">Menampilkan 0 dari 0 data</div>
+          <div class="pagination-btns">
+            <button type="button" class="btn btn-sm" id="btnFirstPage">&laquo;</button>
+            <button type="button" class="btn btn-sm" id="btnPrevPage">Sebelumnya</button>
+            <span class="page-indicator" id="pageIndicator">Hal 1 / 1</span>
+            <button type="button" class="btn btn-sm" id="btnNextPage">Berikutnya</button>
+            <button type="button" class="btn btn-sm" id="btnLastPage">&raquo;</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal Detail Wajib Pajak & Perbandingan NOP -->
+  <div class="modal-backdrop hidden no-print" id="detailModal" role="dialog" aria-modal="true" aria-labelledby="detailModalTitle">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <div>
+          <h2 id="detailModalTitle">Detail Wajib Pajak</h2>
+          <p class="mono modal-nop" id="detailModalNop"></p>
+        </div>
+        <div class="modal-header-actions">
+          <button type="button" class="btn btn-sm btn-secondary" id="btnCopyDetailNop">Salin NOP 18 Digit</button>
+          <button type="button" class="modal-close" id="btnCloseDetail" aria-label="Tutup">&times;</button>
+        </div>
+      </div>
+      <div class="modal-body" id="detailModalBody"></div>
+    </div>
+  </div>
+
+  <!-- Modal Rekapitulasi -->
+  <div class="modal-backdrop hidden no-print" id="rekapModal" role="dialog" aria-modal="true" aria-labelledby="rekapModalTitle">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <div>
+          <h2 id="rekapModalTitle">Rekapitulasi Database PBB Desa Munjul</h2>
+          <p class="modal-sub">Klik baris kolektor atau blok untuk langsung memfilter daftar utama</p>
+        </div>
+        <button type="button" class="modal-close" id="btnCloseRekap" aria-label="Tutup">&times;</button>
+      </div>
+      <div class="modal-body" id="rekapModalBody"></div>
+    </div>
+  </div>
+
+  <datalist id="kolektorDatalist"></datalist>
+  <div class="toast hidden no-print" id="toast"></div>
+
+  <script src="data/pbb-data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
