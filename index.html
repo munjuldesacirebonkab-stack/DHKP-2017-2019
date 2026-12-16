@@ -21,6 +21,9 @@
           </div>
         </div>
         <div class="topbar-actions no-print">
+          <span class="sheets-pill offline" id="sheetsStatusPill" title="Status koneksi ke Google Spreadsheet">Mode Lokal</span>
+          <button type="button" id="btnSyncSheets" class="btn btn-secondary hidden" title="Muat ulang data terbaru dari Google Spreadsheet">Sinkronkan</button>
+          <button type="button" id="btnSheetsConfig" class="btn btn-secondary">Koneksi Sheets</button>
           <button type="button" id="btnRekap" class="btn btn-secondary">Rekapitulasi</button>
           <button type="button" id="btnExportCsv" class="btn btn-secondary">Ekspor CSV</button>
           <button type="button" id="btnPrint" class="btn btn-primary">Cetak</button>
@@ -54,6 +57,7 @@
               <option value="ALL">Semua Tahun (2017 &amp; 2019)</option>
               <option value="2017">DHKP 2017</option>
               <option value="2019">DHKP 2019</option>
+              <option value="MUTASI">Hasil Mutasi (WP Baru)</option>
             </select>
           </div>
 
@@ -92,6 +96,15 @@
             </select>
           </div>
 
+          <div class="filter-field hidden" id="wrapFilterMutasiJenis">
+            <label for="filterMutasiJenis">Jenis Mutasi</label>
+            <select id="filterMutasiJenis">
+              <option value="ALL">Semua Jenis Mutasi</option>
+              <option value="SEBAGIAN">Mutasi Sebagian</option>
+              <option value="KESELURUHAN">Mutasi Keseluruhan</option>
+            </select>
+          </div>
+
           <div class="filter-field">
             <label for="filterNominal">Rentang Ketetapan</label>
             <select id="filterNominal">
@@ -110,6 +123,7 @@
               <option value="EMPTY_LUAS">Luas Masih Kosong</option>
               <option value="HAS_LUAS">Luas Sudah Terisi</option>
               <option value="MANUAL_EDITED">Hasil Isian Manual</option>
+              <option value="HAS_MUTASI">Sudah Dimutasi</option>
             </select>
           </div>
         </div>
@@ -149,9 +163,15 @@
             <button type="button" class="tab-btn" id="tabCompare" role="tab" aria-selected="false">
               Bandingkan NOP (2017 vs 2019) <span class="badge" id="badgeCompare">0</span>
             </button>
+            <button type="button" class="tab-btn" id="tabMutasi" role="tab" aria-selected="false">
+              Data Mutasi PBB <span class="badge" id="badgeMutasi">0</span>
+            </button>
           </div>
 
           <div class="table-controls no-print">
+            <button type="button" class="btn btn-sm btn-secondary hidden" id="btnBackupJson" title="Unduh cadangan editan dan data mutasi">Cadangkan JSON</button>
+            <button type="button" class="btn btn-sm btn-secondary hidden" id="btnRestoreJson" title="Muat cadangan JSON">Pulihkan JSON</button>
+            <input type="file" id="restoreFileInput" accept=".json,application/json" class="hidden" />
             <label class="inline-label" for="pageSizeSelect">Tampilkan</label>
             <select id="pageSizeSelect" class="compact-select">
               <option value="25">25</option>
@@ -160,6 +180,32 @@
               <option value="250">250</option>
             </select>
             <span class="inline-label">baris</span>
+          </div>
+        </div>
+
+        <!-- Menu Mutasi khusus di tab Data Mutasi PBB -->
+        <div class="mutasi-menu-bar hidden no-print" id="mutasiMenuBar">
+          <div class="mutasi-menu-left">
+            <div class="dropdown" id="mutasiDropdown">
+              <button type="button" class="btn btn-save-luas" id="btnMenuMutasi" aria-haspopup="true" aria-expanded="false">
+                Mutasi &#9662;
+              </button>
+              <div class="dropdown-menu hidden" id="mutasiDropdownMenu" role="menu">
+                <button type="button" class="dropdown-item" data-open-mutasi="SEBAGIAN" role="menuitem">
+                  <strong>Mutasi Sebagian</strong>
+                  <span>Pecah 1 pemilik PBB 2017/2019 menjadi 2 pemilik atau lebih (induk sisa + pecahan)</span>
+                </button>
+                <button type="button" class="dropdown-item" data-open-mutasi="KESELURUHAN" role="menuitem">
+                  <strong>Mutasi Keseluruhan</strong>
+                  <span>Alihkan penuh 100% dari PBB 2017/2019 ke 1 atau 2+ pemilik baru</span>
+                </button>
+              </div>
+            </div>
+            <button type="button" class="btn btn-sm btn-mutasi" data-open-mutasi="SEBAGIAN">+ Mutasi Sebagian</button>
+            <button type="button" class="btn btn-sm btn-secondary" data-open-mutasi="KESELURUHAN">+ Mutasi Keseluruhan</button>
+          </div>
+          <div class="mutasi-menu-hint">
+            Ambil data utama langsung dari <strong>PBB 2017</strong> atau <strong>PBB 2019</strong>
           </div>
         </div>
 
@@ -203,6 +249,24 @@
               </tr>
             </thead>
             <tbody id="compareTbody"></tbody>
+          </table>
+        </div>
+
+        <div class="table-wrap hidden" id="mutasiTableWrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Tanggal</th>
+                <th>Jenis</th>
+                <th>NOP Induk</th>
+                <th>Wajib Pajak Asal</th>
+                <th>Penerima Mutasi &amp; Rincian</th>
+                <th class="text-right">Luas / Sisa</th>
+                <th class="text-right">Ketetapan Asal</th>
+                <th class="no-print text-center">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="mutasiTbody"></tbody>
           </table>
         </div>
 
@@ -253,6 +317,89 @@
         <button type="button" class="modal-close" id="btnCloseRekap" aria-label="Tutup">&times;</button>
       </div>
       <div class="modal-body" id="rekapModalBody"></div>
+    </div>
+  </div>
+
+  <!-- Modal Form Mutasi PBB -->
+  <div class="modal-backdrop hidden no-print" id="mutasiModal" role="dialog" aria-modal="true" aria-labelledby="mutasiModalTitle">
+    <div class="modal-card modal-xl">
+      <div class="modal-header">
+        <div>
+          <h2 id="mutasiModalTitle">Catat Mutasi Objek Pajak PBB</h2>
+          <p class="mono modal-nop" id="mutasiModalSub"></p>
+        </div>
+        <button type="button" class="modal-close" id="btnCloseMutasi" aria-label="Tutup">&times;</button>
+      </div>
+      <div class="modal-body" id="mutasiModalBody"></div>
+    </div>
+  </div>
+
+  <!-- Modal Ringkasan / Cetak Mutasi -->
+  <div class="modal-backdrop hidden" id="mutasiDetailModal" role="dialog" aria-modal="true" aria-labelledby="mutasiDetailTitle">
+    <div class="modal-card modal-lg">
+      <div class="modal-header no-print">
+        <div>
+          <h2 id="mutasiDetailTitle">Rincian Mutasi PBB</h2>
+          <p class="modal-sub" id="mutasiDetailSub"></p>
+        </div>
+        <div class="modal-header-actions">
+          <button type="button" class="btn btn-sm btn-primary" id="btnPrintMutasiDetail">Cetak Surat / Ringkasan</button>
+          <button type="button" class="modal-close" id="btnCloseMutasiDetail" aria-label="Tutup">&times;</button>
+        </div>
+      </div>
+      <div class="modal-body" id="mutasiDetailBody"></div>
+    </div>
+  </div>
+
+  <!-- Modal Koneksi Google Sheets (Apps Script) -->
+  <div class="modal-backdrop hidden no-print" id="sheetsModal" role="dialog" aria-modal="true" aria-labelledby="sheetsModalTitle">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <div>
+          <h2 id="sheetsModalTitle">Koneksi Langsung Google Spreadsheet (Apps Script)</h2>
+          <p class="modal-sub">
+            Spreadsheet Target:
+            <a href="https://docs.google.com/spreadsheets/d/1BT9AG_yoJUx7NFt99u9Xt-K77Z2EcWAr-8ClkXYtEpg/edit" target="_blank" rel="noopener noreferrer">DHKP 2017 &amp; 2019</a>
+          </p>
+        </div>
+        <button type="button" class="modal-close" id="btnCloseSheets" aria-label="Tutup">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="gasUrlInput">URL Web App Google Apps Script (<span class="mono">https://script.google.com/macros/s/.../exec</span>)</label>
+          <input
+            type="url"
+            id="gasUrlInput"
+            placeholder="Tempel URL Web App (/exec) dari Deploy -> Web app di Apps Script..."
+            autocomplete="off"
+            spellcheck="false"
+          />
+        </div>
+
+        <div class="sheets-actions-row">
+          <button type="button" class="btn btn-save-luas" id="btnTestGas">Simpan &amp; Uji Koneksi</button>
+          <button type="button" class="btn btn-secondary" id="btnPullSheets">Muat Data dari Sheets</button>
+          <button type="button" class="btn btn-mutasi" id="btnPushSheets">Kirim Editan &amp; Mutasi Lokal ke Sheets</button>
+          <button type="button" class="btn btn-danger-sm" id="btnDisconnectGas">Putuskan</button>
+        </div>
+
+        <div class="sheets-status-box" id="sheetsModalStatus">
+          Belum terhubung. Tempel URL Web App Apps Script lalu klik <strong>Simpan &amp; Uji Koneksi</strong>.
+        </div>
+
+        <div class="detail-box">
+          <div class="detail-box-head">
+            <strong>Cara Pasang Google Apps Script (Sekali Saja)</strong>
+            <span class="pill pill-2019">google-apps-script/Code.gs</span>
+          </div>
+          <ol class="sheets-guide-list">
+            <li>Buka Google Spreadsheet <a href="https://docs.google.com/spreadsheets/d/1BT9AG_yoJUx7NFt99u9Xt-K77Z2EcWAr-8ClkXYtEpg/edit" target="_blank" rel="noopener noreferrer"><strong>DHKP 2017 &amp; 2019</strong></a>, lalu pilih <strong>Ekstensi &rarr; Apps Script</strong>.</li>
+            <li>Hapus isi bawaan <code>Code.gs</code>, tempel seluruh kode dari file <code>google-apps-script/Code.gs</code>, lalu simpan (<strong>Ctrl+S</strong>).</li>
+            <li>Klik <strong>Deploy &rarr; New deployment &rarr; Web app</strong>: pilih <em>Execute as</em>: <strong>Me</strong> dan <em>Who has access</em>: <strong>Anyone</strong>, lalu klik <strong>Deploy</strong> dan setujui izin.</li>
+            <li>Salin URL Web App yang berakhiran <code>/exec</code>, tempel ke kolom di atas, lalu klik <strong>Simpan &amp; Uji Koneksi</strong>.</li>
+          </ol>
+        </div>
+      </div>
     </div>
   </div>
 
